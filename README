@@ -1,4 +1,64 @@
-find ./posts -name "*.md" -exec sh -c 'pandoc -s --css https://blog.fogus.me/styles/reset.css --css https://blog.fogus.me/styles/index.css -A https://blog.fogus.me/styles/footer.html -B https://blog.fogus.me/styles/header.html -H styles/meta.html -o "${1%.md}.html" "$1"' _ {} \;
+# Send More Paramedics
 
-pandoc -s --css https://blog.fogus.me/styles/reset.css --css https://blog.fogus.me/styles/index.css -A https://blog.fogus.me/styles/footer.html -B https://blog.fogus.me/styles/header.html -H styles/meta.html -o F.html F.md
+## Generate post HTML
 
+To convert every Markdown file under `posts/`, preserving the directory
+structure and writing an HTML file beside each source:
+
+```sh
+find ./posts -name "*.md" -exec sh -c 'pandoc -s \
+  --css /styles/reset.css \
+  --css /styles/index.css \
+  -A styles/footer.html \
+  -B styles/header.html \
+  -H styles/meta.html \
+  -o "${1%.md}.html" "$1"' _ {} \;
+```
+
+To generate just one file (e.g. index.md), replace `F.md` with the source
+path and `F.html` with its desired output path:
+
+```sh
+pandoc -s \
+  --css /styles/reset.css \
+  --css /styles/index.css \
+  -A styles/footer.html \
+  -B styles/header.html \
+  -H styles/meta.html \
+  -o F.html F.md
+```
+
+`-s` creates a standalone HTML document. `-B` inserts the shared header before
+the document body, `-A` appends the footer, and `-H` adds the RSS alternate-link
+metadata to the document head. Pandoc reads the header, footer, and metadata
+from the local files and inserts their contents. The `--css` options create
+links to root-relative stylesheet URLs; they do not embed or copy the CSS.
+Upload the files from `styles/` to the corresponding `/styles/` location on
+the live site so these links resolve. Root-relative paths keep the stylesheets
+available from posts at any directory depth.
+
+## Regenerate only changed posts (wip)
+
+To convert only Markdown files under `posts/` reported by Git as changed,
+staged, or untracked, use:
+
+```sh
+git status --short --no-renames --untracked-files=all -- posts \
+  | cut -c4- \
+  | grep -E '\.md$' \
+  | while IFS= read -r file; do
+      [ -f "$file" ] || continue
+      pandoc -s \
+        --css /styles/reset.css \
+        --css /styles/index.css \
+        -A styles/footer.html \
+        -B styles/header.html \
+        -H styles/meta.html \
+        -o "${file%.md}.html" "$file"
+    done
+```
+
+`cut -c4-` removes the three-character status prefix from Git's short-status
+output. The loop preserves spaces in ordinary file names and skips deleted
+sources, for which there is no Markdown file to convert. If no changed Markdown
+files are reported, Pandoc is not run.
